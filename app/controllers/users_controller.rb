@@ -1,8 +1,7 @@
 class UsersController < ApplicationController
-
-    before_action :set_user, only: [:show, :update, :destroy]
-    before_action :authenticate_user!, only: [:update, :destroy]
-    before_action :correct_user!, only: [:update, :destroy]
+    before_action :set_user, only: [ :show, :update, :destroy ]
+    before_action :authenticate_user!, only: [ :update, :destroy, :me ]
+    before_action :correct_user!, only: [ :update, :destroy ]
 
     def index
         users = User.where(deleted_at: nil)
@@ -13,7 +12,15 @@ class UsersController < ApplicationController
     def show
         render json: @user
     end
-    
+
+    def me
+        render json: {
+        id: current_user.id,
+        username: current_user.username
+        }
+    end
+
+
     def create
         user = User.new(user_params)
 
@@ -43,11 +50,11 @@ class UsersController < ApplicationController
 
             render json: {
                 message: "本登録＆メール認証が完了しました"
-            },status: :ok
+            }, status: :ok
         else
             render json: {
                 error: "無効なトークンです"
-            },status: :not_found
+            }, status: :not_found
         end
     end
 
@@ -67,7 +74,7 @@ class UsersController < ApplicationController
     def destroy
         @user.update(deleted_at: Time.current)
 
-        render json: { message:"We are currently investigating your account." }
+        render json: { message: "We are currently investigating your account." }
     end
 
     private
