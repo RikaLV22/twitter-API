@@ -4,36 +4,133 @@ class TweetsController < ApplicationController
 
   def index
     tweets = Tweet.where(parent_tweet_id: nil)
-                  .includes(:user, :likes, :retweets, :replies)
-                  .order(created_at: :desc)
+                  .includes(
+                    :user,
+                    likes: :user,
+                    retweets: :user,
+                    replies: :user
+                  )
 
+    timeline_items = []
 
-    render json: tweets.map { |tweet|
-      {
-        id: tweet.id,
-        body: tweet.body,
+    tweets.each do |tweet|
+      timeline_items << {
+        timeline_id: "tweet-#{tweet.id}",
 
-        user: {
-          id: tweet.user.id,
-          name: tweet.user.username,
-          username: tweet.user.username
+        tweet: {
+          id: tweet.id,
+          body: tweet.body,
+
+          user: {
+            id: tweet.user.id,
+            name: tweet.user.username,
+            username: tweet.user.username
+          },
+
+          likes_count: tweet.likes.count,
+
+          liked: current_user ?
+            tweet.likes.exists?(user: current_user) :
+            false,
+
+          liked_users: tweet.likes.map { |like|
+            {
+              id: like.user.id,
+              name: like.user.username,
+              username: like.user.username
+            }
+          },
+
+          retweets_count: tweet.retweets.count,
+
+          retweeted: current_user ?
+            tweet.retweets.exists?(user: current_user) :
+            false,
+
+          retweeted_users: tweet.retweets.map { |retweet|
+            {
+              id: retweet.user.id,
+              name: retweet.user.username,
+              username: retweet.user.username,
+              retweeted_at: retweet.created_at
+            }
+          },
+
+          replies_count: tweet.replies.count
         },
 
-        likes_count: tweet.likes.count,
+        retweeted_by: nil,
 
-        liked: current_user ?
-          tweet.likes.exists?(user: current_user) :
-          false,
+        timeline_created_at: tweet.created_at
+      }
 
+      tweet.retweets.each do |retweet|
+        timeline_items << {
+          timeline_id: "retweet-#{retweet.id}",
 
-        retweets_count: tweet.retweets.count,
+          tweet: {
+            id: tweet.id,
+            body: tweet.body,
 
-        retweeted: current_user ?
-          tweet.retweets.exists?(user: current_user) :
-          false,
+            user: {
+              id: tweet.user.id,
+              name: tweet.user.username,
+              username: tweet.user.username
+            },
 
+            likes_count: tweet.likes.count,
 
-        replies_count: tweet.replies.count
+            liked: current_user ?
+              tweet.likes.exists?(user: current_user) :
+              false,
+
+            liked_users: tweet.likes.map { |like|
+              {
+                id: like.user.id,
+                name: like.user.username,
+                username: like.user.username
+              }
+            },
+
+            retweets_count: tweet.retweets.count,
+
+            retweeted: current_user ?
+              tweet.retweets.exists?(user: current_user) :
+              false,
+
+            retweeted_users: tweet.retweets.map { |r|
+              {
+                id: r.user.id,
+                name: r.user.username,
+                username: r.user.username
+              }
+            },
+
+            replies_count: tweet.replies.count
+          },
+
+          retweeted_by: {
+            id: retweet.user.id,
+            name: retweet.user.username,
+            username: retweet.user.username
+          },
+
+          timeline_created_at: retweet.created_at
+        }
+      end
+    end
+
+    timeline_items.sort_by! do |item|
+      item[:timeline_created_at]
+    end
+
+    timeline_items.reverse!
+
+    render json: timeline_items.map { |item|
+      {
+        timeline_id: item[:timeline_id],
+        tweet: item[:tweet],
+        retweeted_by: item[:retweeted_by]
       }
     }
   end
@@ -43,14 +140,13 @@ class TweetsController < ApplicationController
   def show
     tweet = Tweet.includes(
       :user,
-      :likes,
-      :retweets,
+      likes: :user,
+      retweets: :user,
       replies: [
         :user,
-        :likes,
-        :retweets
+        likes: :user,
+        retweets: :user
       ]
-
     ).find(params[:id])
 
 
@@ -105,6 +201,14 @@ class TweetsController < ApplicationController
             r.likes.exists?(user: current_user) :
             false,
 
+          liked_users: r.likes.map { |like|
+            {
+              id: like.user.id,
+              name: like.user.username,
+              username: like.user.username
+            }
+          },
+
 
           retweets_count: r.retweets.count,
 
@@ -112,6 +216,14 @@ class TweetsController < ApplicationController
           retweeted: current_user ?
             r.retweets.exists?(user: current_user) :
             false,
+
+          retweeted_users: r.retweets.map { |retweet|
+            {
+              id: retweet.user.id,
+              name: retweet.user.username,
+              username: retweet.user.username
+            }
+          },
 
 
           replies_count: r.replies.count
@@ -223,7 +335,7 @@ class TweetsController < ApplicationController
   render json: {
     message: "ツイートを削除しました"
   }
-end
+  end
 
 
 
