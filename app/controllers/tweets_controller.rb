@@ -239,12 +239,18 @@ class TweetsController < ApplicationController
   def create
     tweet = current_user.tweets.build(tweet_params)
 
-
     if tweet.save
 
+      ActionCable.server.broadcast(
+        "timeline",
+        {
+          type: "new_tweet"
+        }
+      )
+
       render json: tweet,
-             include: :user,
-             status: :created
+            include: :user,
+            status: :created
 
     else
 
@@ -255,7 +261,6 @@ class TweetsController < ApplicationController
 
     end
   end
-
 
 
   def reply

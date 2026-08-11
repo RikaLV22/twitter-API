@@ -12,6 +12,13 @@ class RetweetsController < ApplicationController
     retweet.comment = params[:comment] if params[:comment].present?
     retweet.save!
 
+    ActionCable.server.broadcast(
+      "timeline",
+      {
+        type: "new_retweet"
+      }
+    )
+
     render json: {
       retweets_count: tweet.retweets.count,
       retweeted: true
