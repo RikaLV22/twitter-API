@@ -1,8 +1,14 @@
 class UserMailer < ApplicationMailer
-    def confirmation_email(user)
-        @user = user
-        @url = "http://localhost:3000/confirm?token=#{user.confirmation_token}"
+  default from: ENV["GMAIL_USERNAME"]
 
-        mail(to: @user.email, subject: "アカウント確認")
-    end
+  def confirmation_email(user)
+    @user = user
+
+    @url = "http://localhost:5173/confirm?token=#{user.verification_token}"
+
+    mail(
+      to: @user.email,
+      subject: "AIT SNS アカウント確認"
+    )
+  end
 end

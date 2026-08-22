@@ -1,108 +1,132 @@
 class UsersController < ApplicationController
-    before_action :set_user, only: [ :show, :update, :destroy ]
-    before_action :authenticate_user!, only: [ :update, :destroy, :me ]
-    before_action :correct_user!, only: [ :update, :destroy ]
+  before_action :set_user, only: [ :show, :update, :destroy ]
+  before_action :authenticate_user!, only: [ :update, :destroy, :me ]
+  before_action :correct_user!, only: [ :update, :destroy ]
 
-    def index
-        users = User.where(deleted_at: nil)
+  def index
+    users = User.where(deleted_at: nil)
 
-        render json: users
+    render json: users
+  end
+
+  def show
+    render json: @user
+  end
+
+  def me
+    render json: {
+      id: current_user.id,
+      username: current_user.username
+    }
+  end
+
+  def create
+    user = User.new(user_params)
+
+    if user.save
+
+      UserMailer.confirmation_email(user).deliver_now
+
+      render json: {
+        message: "ユーザーの仮登録完了。本登録用確認メールを送信しました。"
+      }, status: :created
+
+    else
+
+      render json: {
+        errors: user.errors.full_messages
+      }, status: :unprocessable_entity
+
+    end
+  end
+
+  def confirm
+    user = User.find_by(
+      verification_token: params[:token]
+    )
+
+    if user.nil?
+      render json: {
+        error: "無効な確認URLです"
+      }, status: :not_found
+
+      return
     end
 
-    def show
-        render json: @user
+    if user.email_verified?
+      render json: {
+        message: "すでにメール認証済みです"
+      }, status: :ok
+
+      return
     end
 
-    def me
-        render json: {
-        id: current_user.id,
-        username: current_user.username
-        }
+    if user.verification_token_expires_at < Time.current
+      render json: {
+        error: "確認URLの有効期限が切れています"
+      }, status: :unprocessable_entity
+
+      return
     end
 
+    user.update!(
+      email_verified: true,
+      verification_token: nil,
+      verification_token_expires_at: nil
+    )
 
-    def create
-        user = User.new(user_params)
+    render json: {
+      message: "メール認証が完了しました"
+    }, status: :ok
+  end
 
-        if user.save
-
-            UserMailer.confirmation_email(user).deliver_now
-
-            render json: {
-                message: "ユーザーの仮登録完了。本登録用確認メールを送信しました。"
-            }, status: :created
-        else
-            render json: {
-                errors: user.errors.full_messages
-            }, status: :unprocessable_entity
-        end
+  def update
+    if @user.update(update_params)
+      render json: {
+        message: "ユーザー情報を更新しました",
+        user: @user
+      }
+    else
+      render json: {
+        errors: @user.errors.full_messages
+      }, status: :unprocessable_entity
     end
+  end
 
-    def confirm
-        user = User.find_by(confirmation_token: params[:token])
+  def destroy
+    @user.update(deleted_at: Time.current)
 
-        if user.present? && !user.confirmed
-            user.update(
-                confirmed: true,
-                confirmed_at: Time.current,
-                confirmation_token: nil
-            )
+    render json: {
+      message: "We are currently investigating your account."
+    }
+  end
 
-            render json: {
-                message: "本登録＆メール認証が完了しました"
-            }, status: :ok
-        else
-            render json: {
-                error: "無効なトークンです"
-            }, status: :not_found
-        end
-    end
+  private
 
-    def update
-        if @user.update(update_params)
-            render json: {
-                message: "ユーザー情報を更新しました",
-                user: @user
-            }
-        else
-            render json: {
-                errors: @user.errors.full_messages
-            }, status: :unprocessable_entity
-        end
-    end
+  def set_user
+    @user = User.find(params[:id])
+  end
 
-    def destroy
-        @user.update(deleted_at: Time.current)
+  def user_params
+    params.require(:user).permit(
+      :name,
+      :email,
+      :password,
+      :password_confirmation,
+      :grade,
+      :birthday,
+      :profile,
+      :icon_image,
+      :username
+    )
+  end
 
-        render json: { message: "We are currently investigating your account." }
-    end
-
-    private
-
-    def set_user
-        @user = User.find(params[:id])
-    end
-
-    def user_params
-        params.require(:user).permit(
-            :name,
-            :email,
-            :password,
-            :password_confirmation,
-            :grade,
-            :birthday,
-            :profile,
-            :icon_image,
-            :username
-        )
-    end
-
-    def update_params
-        params.require(:user).permit(
-            :name,
-            :profile,
-            :icon_image,
-            :username
-        )
-    end
+  def update_params
+    params.require(:user).permit(
+      :name,
+      :profile,
+      :icon_image,
+      :username
+    )
+  end
 end

@@ -23,7 +23,7 @@ class TweetsController < ApplicationController
 
           user: {
             id: tweet.user.id,
-            name: tweet.user.username,
+            name: tweet.user.name,
             username: tweet.user.username
           },
 
@@ -36,7 +36,7 @@ class TweetsController < ApplicationController
           liked_users: tweet.likes.map { |like|
             {
               id: like.user.id,
-              name: like.user.username,
+              name: like.user.name,
               username: like.user.username
             }
           },
@@ -50,7 +50,7 @@ class TweetsController < ApplicationController
           retweeted_users: tweet.retweets.map { |retweet|
             {
               id: retweet.user.id,
-              name: retweet.user.username,
+              name: retweet.user.name,
               username: retweet.user.username,
               retweeted_at: retweet.created_at
             }
@@ -74,7 +74,7 @@ class TweetsController < ApplicationController
 
             user: {
               id: tweet.user.id,
-              name: tweet.user.username,
+              name: tweet.user.name,
               username: tweet.user.username
             },
 
@@ -87,7 +87,7 @@ class TweetsController < ApplicationController
             liked_users: tweet.likes.map { |like|
               {
                 id: like.user.id,
-                name: like.user.username,
+                name: like.user.name,
                 username: like.user.username
               }
             },
@@ -101,7 +101,7 @@ class TweetsController < ApplicationController
             retweeted_users: tweet.retweets.map { |r|
               {
                 id: r.user.id,
-                name: r.user.username,
+                name: r.user.name,
                 username: r.user.username
               }
             },
@@ -111,7 +111,7 @@ class TweetsController < ApplicationController
 
           retweeted_by: {
             id: retweet.user.id,
-            name: retweet.user.username,
+            name: retweet.user.name,
             username: retweet.user.username
           },
 
@@ -158,7 +158,7 @@ class TweetsController < ApplicationController
 
       user: {
         id: tweet.user.id,
-        name: tweet.user.username,
+        name: tweet.user.name,
         username: tweet.user.username
       },
 
@@ -189,7 +189,7 @@ class TweetsController < ApplicationController
 
           user: {
             id: r.user.id,
-            name: r.user.username,
+            name: r.user.name,
             username: r.user.username
           },
 
@@ -204,7 +204,7 @@ class TweetsController < ApplicationController
           liked_users: r.likes.map { |like|
             {
               id: like.user.id,
-              name: like.user.username,
+              name: like.user.name,
               username: like.user.username
             }
           },
@@ -220,7 +220,7 @@ class TweetsController < ApplicationController
           retweeted_users: r.retweets.map { |retweet|
             {
               id: retweet.user.id,
-              name: retweet.user.username,
+              name: retweet.user.name,
               username: retweet.user.username
             }
           },
@@ -233,8 +233,6 @@ class TweetsController < ApplicationController
 
     }
   end
-
-
 
   def create
     tweet = current_user.tweets.build(tweet_params)
@@ -287,7 +285,7 @@ class TweetsController < ApplicationController
 
         id: reply.user.id,
 
-        name: reply.user.username,
+        name: reply.user.name,
 
         username: reply.user.username
 

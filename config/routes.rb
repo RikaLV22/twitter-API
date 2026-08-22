@@ -20,4 +20,5 @@ Rails.application.routes.draw do
   post "/login", to: "auth#login"
   get "/confirm", to: "users#confirm"
   get "/me", to: "users#me"
+  post "/users/confirm", to: "users#confirm"
 end

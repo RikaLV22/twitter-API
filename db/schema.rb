@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_13_105150) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_22_074943) do
   create_table "follows", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "followed_id"
@@ -54,6 +54,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_13_105150) do
     t.datetime "created_at", null: false
     t.datetime "deleted_at"
     t.string "email"
+    t.boolean "email_verified", default: false, null: false
     t.integer "grade"
     t.string "icon_image"
     t.string "name"
@@ -61,8 +62,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_13_105150) do
     t.text "profile"
     t.datetime "updated_at", null: false
     t.string "username", null: false
+    t.string "verification_token"
+    t.datetime "verification_token_expires_at"
     t.index ["deleted_at"], name: "index_users_on_deleted_at"
     t.index ["username"], name: "index_users_on_username", unique: true
+    t.index ["verification_token"], name: "index_users_on_verification_token", unique: true
   end
 
   add_foreign_key "likes", "tweets"
