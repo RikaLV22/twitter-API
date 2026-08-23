@@ -20,6 +20,7 @@ class TweetsController < ApplicationController
         tweet: {
           id: tweet.id,
           body: tweet.body,
+          created_at: tweet.created_at,
 
           user: {
             id: tweet.user.id,
@@ -37,7 +38,8 @@ class TweetsController < ApplicationController
             {
               id: like.user.id,
               name: like.user.name,
-              username: like.user.username
+              username: like.user.username,
+              created_at: like.created_at
             }
           },
 
@@ -52,7 +54,7 @@ class TweetsController < ApplicationController
               id: retweet.user.id,
               name: retweet.user.name,
               username: retweet.user.username,
-              retweeted_at: retweet.created_at
+              created_at: retweet.created_at
             }
           },
 
@@ -71,6 +73,7 @@ class TweetsController < ApplicationController
           tweet: {
             id: tweet.id,
             body: tweet.body,
+            created_at: tweet.created_at,
 
             user: {
               id: tweet.user.id,
@@ -88,7 +91,8 @@ class TweetsController < ApplicationController
               {
                 id: like.user.id,
                 name: like.user.name,
-                username: like.user.username
+                username: like.user.username,
+                created_at: like.created_at
               }
             },
 
@@ -102,7 +106,8 @@ class TweetsController < ApplicationController
               {
                 id: r.user.id,
                 name: r.user.name,
-                username: r.user.username
+                username: r.user.username,
+                created_at: r.created_at
               }
             },
 
@@ -112,7 +117,8 @@ class TweetsController < ApplicationController
           retweeted_by: {
             id: retweet.user.id,
             name: retweet.user.name,
-            username: retweet.user.username
+            username: retweet.user.username,
+            created_at: retweet.created_at
           },
 
           timeline_created_at: retweet.created_at
@@ -126,11 +132,18 @@ class TweetsController < ApplicationController
 
     timeline_items.reverse!
 
+    timeline_items.sort_by! do |item|
+      item[:timeline_created_at]
+    end
+
+    timeline_items.reverse!
+
     render json: timeline_items.map { |item|
       {
         timeline_id: item[:timeline_id],
         tweet: item[:tweet],
-        retweeted_by: item[:retweeted_by]
+        retweeted_by: item[:retweeted_by],
+        created_at: item[:timeline_created_at]
       }
     }
   end
@@ -185,6 +198,7 @@ class TweetsController < ApplicationController
 
           id: r.id,
           body: r.body,
+          created_at: r.created_at,
 
 
           user: {
