@@ -1,6 +1,6 @@
 class UsersController < ApplicationController
   before_action :set_user, only: [ :show, :update, :destroy ]
-  before_action :authenticate_user!, only: [ :update, :destroy, :me ]
+  before_action :authenticate_user!, only: [ :show, :update, :destroy, :me ]
   before_action :correct_user!, only: [ :update, :destroy ]
 
   def index
@@ -10,14 +10,29 @@ class UsersController < ApplicationController
   end
 
   def show
-    render json: @user
+  render json: {
+    id: @user.id,
+    name: @user.name,
+    username: @user.username,
+    profile: @user.profile,
+    followers_count: @user.followers.count,
+    following_count: @user.following.count,
+    is_following: current_user ?
+      current_user.following.exists?(@user.id) :
+      false
+  }
   end
 
   def me
-    render json: {
-      id: current_user.id,
-      username: current_user.username
-    }
+  render json: {
+    id: current_user.id,
+    name: current_user.name,
+    username: current_user.username,
+    profile: current_user.profile,
+    icon_image_url: current_user.icon_image.attached? ? url_for(current_user.icon_image) : nil,
+    followers_count: current_user.followers.count,
+    following_count: current_user.following.count
+  }
   end
 
   def create
@@ -98,6 +113,29 @@ class UsersController < ApplicationController
 
     render json: {
       message: "We are currently investigating your account."
+    }
+  end
+  def followers
+  user = User.find(params[:user_id])
+
+  render json: user.followers.map { |follower|
+    {
+      id: follower.id,
+      name: follower.name,
+      username: follower.username
+    }
+  }
+  end
+
+  def following
+    user = User.find(params[:user_id])
+
+    render json: user.following.map { |followed|
+      {
+        id: followed.id,
+        name: followed.name,
+        username: followed.username
+      }
     }
   end
 

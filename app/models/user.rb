@@ -1,5 +1,6 @@
 class User < ApplicationRecord
     has_secure_password
+    has_one_attached :icon_image
 
     VALID_EMAIL_REGEX =
         /\At\d{5}tt@aitech\.ac\.jp\z/i

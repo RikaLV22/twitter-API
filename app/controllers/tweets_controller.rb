@@ -1,5 +1,5 @@
 class TweetsController < ApplicationController
-  before_action :authenticate_user!, only: [ :create, :destroy ]
+  before_action :authenticate_user!, only: [ :create, :destroy, :liked_by_user ]
 
 
   def index
@@ -147,7 +147,65 @@ class TweetsController < ApplicationController
       }
     }
   end
+  def liked_by_user
+  user = User.find(params[:user_id])
 
+  tweets = Tweet.joins(:likes)
+                .where(likes: { user_id: user.id })
+                .includes(
+                  :user,
+                  likes: :user,
+                  retweets: :user,
+                  replies: :user
+                )
+                .order(created_at: :desc)
+
+  render json: tweets.map { |tweet|
+    {
+      id: tweet.id,
+      body: tweet.body,
+      created_at: tweet.created_at,
+
+      user: {
+        id: tweet.user.id,
+        name: tweet.user.name,
+        username: tweet.user.username
+      },
+
+      likes_count: tweet.likes.count,
+
+      liked: current_user ?
+        tweet.likes.exists?(user: current_user) :
+        false,
+
+      liked_users: tweet.likes.map { |like|
+        {
+          id: like.user.id,
+          name: like.user.name,
+          username: like.user.username,
+          created_at: like.created_at
+        }
+      },
+
+      retweets_count: tweet.retweets.count,
+
+      retweeted: current_user ?
+        tweet.retweets.exists?(user: current_user) :
+        false,
+
+      retweeted_users: tweet.retweets.map { |retweet|
+        {
+          id: retweet.user.id,
+          name: retweet.user.name,
+          username: retweet.user.username,
+          created_at: retweet.created_at
+        }
+      },
+
+      replies_count: tweet.replies.count
+    }
+  }
+  end
 
 
   def show

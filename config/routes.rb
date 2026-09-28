@@ -15,6 +15,9 @@ Rails.application.routes.draw do
   resources :users do
     post "follow", to: "follows#create"
     delete "unfollow/:id", to: "follows#destroy"
+    get "liked_tweets", to: "tweets#liked_by_user"
+    get "followers", to: "users#followers"
+    get "following", to: "users#following"
   end
 
   post "/login", to: "auth#login"

@@ -14,9 +14,14 @@ class AuthController < ApplicationController
       token = JsonWebToken.encode(user_id: user.id)
 
       render json: {
-        token: token,
-        user: user
-      }
+  token: token,
+  user: {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    username: user.username
+  }
+}
     else
       render json: { error: "ログイン失敗" }, status: :unauthorized
     end
