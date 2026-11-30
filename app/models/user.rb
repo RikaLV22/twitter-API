@@ -1,6 +1,31 @@
 class User < ApplicationRecord
+    has_many :contact_inquiries, dependent: :destroy
     has_secure_password
     has_one_attached :icon_image
+
+
+    # 指定したユーザーが自分の投稿を閲覧できるか判定
+    def visible_to?(viewer)
+        # 公開アカウントなら誰でも閲覧可能
+        return true unless private_account?
+
+        # ログインしていない場合は閲覧不可
+        return false unless viewer
+
+        # 本人なら閲覧可能
+        return true if id == viewer.id
+
+        # 承認済みフォロワーなら閲覧可能
+        passive_follows.exists?(
+        follower_id: viewer.id,
+        status: "accepted"
+        )
+    end
+
+    # 管理者権限の判定
+    def admin?
+        admin
+    end
 
     VALID_EMAIL_REGEX =
         /\At\d{5}tt@aitech\.ac\.jp\z/i

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_07_085252) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_082647) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -39,10 +39,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_07_085252) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "contact_inquiries", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "category", null: false
+    t.datetime "created_at", null: false
+    t.string "email", null: false
+    t.text "message", null: false
+    t.string "subject", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["user_id"], name: "index_contact_inquiries_on_user_id"
+  end
+
   create_table "follows", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "followed_id"
     t.integer "follower_id"
+    t.string "status", default: "accepted", null: false
     t.datetime "updated_at", null: false
   end
 
@@ -75,6 +87,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_07_085252) do
   end
 
   create_table "users", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.boolean "admin", default: false, null: false
     t.date "birthday"
     t.string "confirmation_token"
     t.boolean "confirmed"
@@ -82,23 +95,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_07_085252) do
     t.datetime "created_at", null: false
     t.datetime "deleted_at"
     t.string "email"
+    t.string "email_change_token"
+    t.datetime "email_change_token_expires_at"
     t.boolean "email_verified", default: false, null: false
     t.integer "grade"
     t.string "icon_image"
     t.string "name"
+    t.boolean "notify_follow", default: true, null: false
+    t.boolean "notify_like", default: true, null: false
+    t.boolean "notify_reply", default: true, null: false
+    t.boolean "notify_repost", default: true, null: false
     t.string "password_digest"
+    t.string "pending_email"
+    t.boolean "private_account", default: false, null: false
     t.text "profile"
     t.datetime "updated_at", null: false
     t.string "username", null: false
     t.string "verification_token"
     t.datetime "verification_token_expires_at"
     t.index ["deleted_at"], name: "index_users_on_deleted_at"
+    t.index ["email_change_token"], name: "index_users_on_email_change_token", unique: true
     t.index ["username"], name: "index_users_on_username", unique: true
     t.index ["verification_token"], name: "index_users_on_verification_token", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "contact_inquiries", "users"
   add_foreign_key "likes", "tweets"
   add_foreign_key "likes", "users"
   add_foreign_key "retweets", "tweets"

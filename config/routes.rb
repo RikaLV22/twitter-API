@@ -1,6 +1,6 @@
 Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
-
+  resources :contact_inquiries, only: [ :create ]
   resources :users, only: [ :index, :show, :create, :update, :destroy ]
 
   resources :tweets, only: [ :index, :show, :create, :destroy ] do
@@ -20,8 +20,24 @@ Rails.application.routes.draw do
     get "following", to: "users#following"
   end
 
+  get "/me/follow_requests", to: "follows#requests"
+  patch "/me/follow_requests/:id/approve", to: "follows#approve"
+  delete "/me/follow_requests/:id/reject", to: "follows#reject"
   post "/login", to: "auth#login"
   get "/confirm", to: "users#confirm"
+  get "/confirm-email-change", to: "users#confirm_email_change"
   get "/me", to: "users#me"
+  # 通知設定の取得・更新
+  get "/me/notification_settings", to: "users#notification_settings"
+  patch "/me/notification_settings", to: "users#update_notification_settings"
+# プライバシー設定の取得・更新
+get "/me/privacy_settings", to: "users#privacy_settings"
+patch "/me/privacy_settings", to: "users#update_privacy_settings"
+  # メールアドレス変更申請
+  post "/me/email_change", to: "users#request_email_change"
+  # パスワード変更
+  post "/me/change_password", to: "users#change_password"
+  # アカウント削除
+  post "/me/delete_account", to: "users#delete_account"
   post "/users/confirm", to: "users#confirm"
 end

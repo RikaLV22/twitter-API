@@ -318,10 +318,17 @@ class TweetsController < ApplicationController
         }
       )
 
-      render json: tweet,
-            include: :user,
-            status: :created
-
+    render json: {
+      id: tweet.id,
+      body: tweet.body,
+      user_id: tweet.user_id,
+      created_at: tweet.created_at,
+      user: {
+        id: current_user.id,
+        name: current_user.name,
+        username: current_user.username
+      }
+    }, status: :created
     else
 
       render json: {

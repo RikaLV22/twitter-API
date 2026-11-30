@@ -1,8 +1,6 @@
+
 class ApplicationController < ActionController::API
     def current_user
-        # 本番になったらこの一行を消す↓
-        return User.last if Rails.env.development?
-
         @current_user ||= begin
             token = request.headers["Authorization"]&.split(" ")&.last
 
