@@ -57,6 +57,10 @@ class UsersController < ApplicationController
       profile: @user.profile,
       private_account: @user.private_account,
 
+      # プロフィール画像
+      icon_image_url: @user.icon_image.attached? ? url_for(@user.icon_image) : nil,
+      header_image_url: @user.header_image.attached? ? url_for(@user.header_image) : nil,
+
       # 投稿を閲覧できるか
       can_view_posts: can_view_posts,
 
@@ -70,6 +74,8 @@ class UsersController < ApplicationController
   end
 
 
+
+
   # 自分のプロフィール
   def me
     render json: {
@@ -77,7 +83,10 @@ class UsersController < ApplicationController
       name: current_user.name,
       username: current_user.username,
       profile: current_user.profile,
+
       icon_image_url: current_user.icon_image.attached? ? url_for(current_user.icon_image) : nil,
+      header_image_url: current_user.header_image.attached? ? url_for(current_user.header_image) : nil,
+
       followers_count: current_user.passive_follows.accepted.count,
       following_count: current_user.active_follows.accepted.count
     }
@@ -244,24 +253,27 @@ class UsersController < ApplicationController
     end
   end
 
-  # ユーザー情報の更新
-  def update
-    if @user.update(update_params)
-      render json: {
-        message: "ユーザー情報を更新しました",
-        user: {
-          id: @user.id,
-          name: @user.name,
-          username: @user.username,
-          profile: @user.profile
-        }
+# ユーザー情報の更新
+def update
+  if @user.update(update_params)
+    render json: {
+      message: "ユーザー情報を更新しました",
+      user: {
+        id: @user.id,
+        name: @user.name,
+        username: @user.username,
+        profile: @user.profile,
+
+        icon_image_url: @user.icon_image.attached? ? url_for(@user.icon_image) : nil,
+        header_image_url: @user.header_image.attached? ? url_for(@user.header_image) : nil
       }
-    else
-      render json: {
-        errors: @user.errors.full_messages
-      }, status: :unprocessable_entity
-    end
+    }, status: :ok
+  else
+    render json: {
+      errors: @user.errors.full_messages
+    }, status: :unprocessable_entity
   end
+end
 
   # メールアドレス変更申請
   def request_email_change
@@ -496,12 +508,13 @@ class UsersController < ApplicationController
   end
 
   def update_params
-    params.require(:user).permit(
-      :name,
-      :profile,
-      :icon_image,
-      :username
-    )
+  params.require(:user).permit(
+    :name,
+    :profile,
+    :icon_image,
+    :header_image,
+    :username
+  )
   end
 
   def notification_settings_params

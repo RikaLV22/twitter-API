@@ -2,6 +2,7 @@ class User < ApplicationRecord
     has_many :contact_inquiries, dependent: :destroy
     has_secure_password
     has_one_attached :icon_image
+    has_one_attached :header_image
     has_many :notifications, dependent: :destroy
     has_many :sent_notifications,
          class_name: "Notification",
