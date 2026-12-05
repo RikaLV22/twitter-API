@@ -30,6 +30,10 @@ Rails.application.routes.draw do
   # 通知設定の取得・更新
   get "/me/notification_settings", to: "users#notification_settings"
   patch "/me/notification_settings", to: "users#update_notification_settings"
+# 通知一覧・既読・削除
+get "/me/notifications", to: "notifications#index"
+patch "/me/notifications/:id/read", to: "notifications#read"
+delete "/me/notifications/:id", to: "notifications#destroy"
 # プライバシー設定の取得・更新
 get "/me/privacy_settings", to: "users#privacy_settings"
 patch "/me/privacy_settings", to: "users#update_privacy_settings"

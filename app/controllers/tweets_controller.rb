@@ -1,7 +1,13 @@
+
 class TweetsController < ApplicationController
-  before_action :authenticate_user!, only: [ :create, :destroy, :liked_by_user ]
+  before_action :authenticate_user!, only: [
+    :create,
+    :destroy,
+    :liked_by_user,
+    :reply
+  ]
 
-
+  # タイムライン
   def index
     tweets = Tweet.where(parent_tweet_id: nil)
                   .includes(
@@ -14,6 +20,9 @@ class TweetsController < ApplicationController
     timeline_items = []
 
     tweets.each do |tweet|
+      # 投稿者の投稿を閲覧できない場合はスキップ
+      next unless tweet.user.visible_to?(current_user)
+
       timeline_items << {
         timeline_id: "tweet-#{tweet.id}",
 
@@ -34,7 +43,10 @@ class TweetsController < ApplicationController
             tweet.likes.exists?(user: current_user) :
             false,
 
-          liked_users: tweet.likes.map { |like|
+          # 非公開アカウントのユーザーも表示する
+          liked_users: tweet.likes.filter_map { |like|
+            next unless like.user && like.user.deleted_at.nil?
+
             {
               id: like.user.id,
               name: like.user.name,
@@ -49,7 +61,10 @@ class TweetsController < ApplicationController
             tweet.retweets.exists?(user: current_user) :
             false,
 
-          retweeted_users: tweet.retweets.map { |retweet|
+          # 非公開アカウントのユーザーも表示する
+          retweeted_users: tweet.retweets.filter_map { |retweet|
+            next unless retweet.user && retweet.user.deleted_at.nil?
+
             {
               id: retweet.user.id,
               name: retweet.user.name,
@@ -66,7 +81,11 @@ class TweetsController < ApplicationController
         timeline_created_at: tweet.created_at
       }
 
+      # リポストもタイムラインに表示する
       tweet.retweets.each do |retweet|
+        # リポストしたユーザーが非公開でも表示する
+        next unless retweet.user && retweet.user.deleted_at.nil?
+
         timeline_items << {
           timeline_id: "retweet-#{retweet.id}",
 
@@ -87,7 +106,9 @@ class TweetsController < ApplicationController
               tweet.likes.exists?(user: current_user) :
               false,
 
-            liked_users: tweet.likes.map { |like|
+            liked_users: tweet.likes.filter_map { |like|
+              next unless like.user && like.user.deleted_at.nil?
+
               {
                 id: like.user.id,
                 name: like.user.name,
@@ -102,12 +123,14 @@ class TweetsController < ApplicationController
               tweet.retweets.exists?(user: current_user) :
               false,
 
-            retweeted_users: tweet.retweets.map { |r|
+            retweeted_users: tweet.retweets.filter_map { |item|
+              next unless item.user && item.user.deleted_at.nil?
+
               {
-                id: r.user.id,
-                name: r.user.name,
-                username: r.user.username,
-                created_at: r.created_at
+                id: item.user.id,
+                name: item.user.name,
+                username: item.user.username,
+                created_at: item.created_at
               }
             },
 
@@ -132,12 +155,6 @@ class TweetsController < ApplicationController
 
     timeline_items.reverse!
 
-    timeline_items.sort_by! do |item|
-      item[:timeline_created_at]
-    end
-
-    timeline_items.reverse!
-
     render json: timeline_items.map { |item|
       {
         timeline_id: item[:timeline_id],
@@ -147,67 +164,89 @@ class TweetsController < ApplicationController
       }
     }
   end
+
+  # ユーザーがいいねした投稿一覧
   def liked_by_user
-  user = User.find(params[:user_id])
+    user = User.find_by(id: params[:user_id])
 
-  tweets = Tweet.joins(:likes)
-                .where(likes: { user_id: user.id })
-                .includes(
-                  :user,
-                  likes: :user,
-                  retweets: :user,
-                  replies: :user
-                )
-                .order(created_at: :desc)
+    unless user
+      render json: {
+        error: "ユーザーが見つかりません"
+      }, status: :not_found
 
-  render json: tweets.map { |tweet|
-    {
-      id: tweet.id,
-      body: tweet.body,
-      created_at: tweet.created_at,
+      return
+    end
 
-      user: {
-        id: tweet.user.id,
-        name: tweet.user.name,
-        username: tweet.user.username
-      },
+    unless user.visible_to?(current_user)
+      render json: {
+        error: "このユーザーの投稿を閲覧する権限がありません"
+      }, status: :forbidden
 
-      likes_count: tweet.likes.count,
+      return
+    end
 
-      liked: current_user ?
-        tweet.likes.exists?(user: current_user) :
-        false,
+    tweets = Tweet.joins(:likes)
+                  .where(likes: { user_id: user.id })
+                  .includes(
+                    :user,
+                    likes: :user,
+                    retweets: :user,
+                    replies: :user
+                  )
+                  .order(created_at: :desc)
 
-      liked_users: tweet.likes.map { |like|
-        {
-          id: like.user.id,
-          name: like.user.name,
-          username: like.user.username,
-          created_at: like.created_at
-        }
-      },
-
-      retweets_count: tweet.retweets.count,
-
-      retweeted: current_user ?
-        tweet.retweets.exists?(user: current_user) :
-        false,
-
-      retweeted_users: tweet.retweets.map { |retweet|
-        {
-          id: retweet.user.id,
-          name: retweet.user.name,
-          username: retweet.user.username,
-          created_at: retweet.created_at
-        }
-      },
-
-      replies_count: tweet.replies.count
+    visible_tweets = tweets.select { |tweet|
+      tweet.user.visible_to?(current_user)
     }
-  }
+
+    render json: visible_tweets.map { |tweet|
+      {
+        id: tweet.id,
+        body: tweet.body,
+        created_at: tweet.created_at,
+
+        user: {
+          id: tweet.user.id,
+          name: tweet.user.name,
+          username: tweet.user.username
+        },
+
+        likes_count: tweet.likes.count,
+
+        liked: tweet.likes.exists?(user: current_user),
+
+        liked_users: tweet.likes.filter_map { |like|
+          next unless like.user && like.user.deleted_at.nil?
+
+          {
+            id: like.user.id,
+            name: like.user.name,
+            username: like.user.username,
+            created_at: like.created_at
+          }
+        },
+
+        retweets_count: tweet.retweets.count,
+
+        retweeted: tweet.retweets.exists?(user: current_user),
+
+        retweeted_users: tweet.retweets.filter_map { |retweet|
+          next unless retweet.user && retweet.user.deleted_at.nil?
+
+          {
+            id: retweet.user.id,
+            name: retweet.user.name,
+            username: retweet.user.username,
+            created_at: retweet.created_at
+          }
+        },
+
+        replies_count: tweet.replies.count
+      }
+    }
   end
 
-
+  # 投稿詳細
   def show
     tweet = Tweet.includes(
       :user,
@@ -220,12 +259,22 @@ class TweetsController < ApplicationController
       ]
     ).find(params[:id])
 
+    unless tweet.user.visible_to?(current_user)
+      render json: {
+        error: "この投稿を閲覧する権限がありません"
+      }, status: :forbidden
+
+      return
+    end
+
+    visible_replies = tweet.replies.select { |reply|
+      reply.user && reply.user.deleted_at.nil?
+    }
 
     render json: {
-
       id: tweet.id,
       body: tweet.body,
-
+      created_at: tweet.created_at,
 
       user: {
         id: tweet.user.id,
@@ -233,13 +282,11 @@ class TweetsController < ApplicationController
         username: tweet.user.username
       },
 
-
       likes_count: tweet.likes.count,
 
       liked: current_user ?
         tweet.likes.exists?(user: current_user) :
         false,
-
 
       retweets_count: tweet.retweets.count,
 
@@ -247,33 +294,29 @@ class TweetsController < ApplicationController
         tweet.retweets.exists?(user: current_user) :
         false,
 
-
       replies_count: tweet.replies.count,
 
-
-      replies: tweet.replies.map { |r|
+      replies: visible_replies.map { |reply|
         {
-
-          id: r.id,
-          body: r.body,
-          created_at: r.created_at,
-
+          id: reply.id,
+          body: reply.body,
+          created_at: reply.created_at,
 
           user: {
-            id: r.user.id,
-            name: r.user.name,
-            username: r.user.username
+            id: reply.user.id,
+            name: reply.user.name,
+            username: reply.user.username
           },
 
-
-          likes_count: r.likes.count,
-
+          likes_count: reply.likes.count,
 
           liked: current_user ?
-            r.likes.exists?(user: current_user) :
+            reply.likes.exists?(user: current_user) :
             false,
 
-          liked_users: r.likes.map { |like|
+          liked_users: reply.likes.filter_map { |like|
+            next unless like.user && like.user.deleted_at.nil?
+
             {
               id: like.user.id,
               name: like.user.name,
@@ -281,15 +324,15 @@ class TweetsController < ApplicationController
             }
           },
 
-
-          retweets_count: r.retweets.count,
-
+          retweets_count: reply.retweets.count,
 
           retweeted: current_user ?
-            r.retweets.exists?(user: current_user) :
+            reply.retweets.exists?(user: current_user) :
             false,
 
-          retweeted_users: r.retweets.map { |retweet|
+          retweeted_users: reply.retweets.filter_map { |retweet|
+            next unless retweet.user && retweet.user.deleted_at.nil?
+
             {
               id: retweet.user.id,
               name: retweet.user.name,
@@ -297,20 +340,17 @@ class TweetsController < ApplicationController
             }
           },
 
-
-          replies_count: r.replies.count
-
+          replies_count: reply.replies.count
         }
       }
-
     }
   end
 
+  # 投稿作成
   def create
     tweet = current_user.tweets.build(tweet_params)
 
     if tweet.save
-
       ActionCable.server.broadcast(
         "timeline",
         {
@@ -318,111 +358,134 @@ class TweetsController < ApplicationController
         }
       )
 
-    render json: {
-      id: tweet.id,
-      body: tweet.body,
-      user_id: tweet.user_id,
-      created_at: tweet.created_at,
-      user: {
-        id: current_user.id,
-        name: current_user.name,
-        username: current_user.username
-      }
-    }, status: :created
+      render json: {
+        id: tweet.id,
+        body: tweet.body,
+        user_id: tweet.user_id,
+        created_at: tweet.created_at,
+        user: {
+          id: current_user.id,
+          name: current_user.name,
+          username: current_user.username
+        }
+      }, status: :created
     else
-
       render json: {
         errors: tweet.errors.full_messages
-      },
-      status: :unprocessable_entity
-
+      }, status: :unprocessable_entity
     end
   end
 
-
+  # 返信作成
   def reply
-    parent = Tweet.find(params[:id])
+    parent = Tweet.find_by(id: params[:id])
 
+    unless parent
+      render json: {
+        error: "返信先の投稿が見つかりません"
+      }, status: :not_found
 
-    reply = current_user.tweets.create!(
+      return
+    end
 
-      body: params.require(:tweet)[:body],
+    unless parent.user.visible_to?(current_user)
+      render json: {
+        error: "この投稿に返信する権限がありません"
+      }, status: :forbidden
 
-      parent_tweet_id: parent.id
+      return
+    end
 
-    )
+    # 返信を作成
+    reply = current_user.tweets.build(tweet_params)
 
+    reply.parent_tweet_id = parent.id
+
+    if reply.save
+
+      # 自分の投稿への返信は通知しない
+      if parent.user_id != current_user.id &&
+         parent.user.notify_reply
+
+        # 通知をデータベースに保存
+        notification = Notification.create!(
+          user: parent.user,
+          actor: current_user,
+          tweet: parent,
+          notification_type: "reply"
+        )
+
+        # 通知をリアルタイム配信
+        ActionCable.server.broadcast(
+          "notifications_#{parent.user_id}",
+          {
+            id: notification.id,
+            notification_type: "reply",
+            message: "#{current_user.name}さんがあなたの投稿に返信しました",
+            actor: {
+              id: current_user.id,
+              name: current_user.name
+            },
+            tweet_id: parent.id,
+            reply_id: reply.id,
+            created_at: notification.created_at
+          }
+        )
+      end
+
+      render json: {
+        id: reply.id,
+        body: reply.body,
+        created_at: reply.created_at,
+
+        user: {
+          id: reply.user.id,
+          name: reply.user.name,
+          username: reply.user.username
+        },
+
+        likes_count: 0,
+        liked: false,
+        retweets_count: 0,
+        retweeted: false,
+        replies_count: 0
+      }, status: :created
+
+    else
+      render json: {
+        errors: reply.errors.full_messages
+      }, status: :unprocessable_entity
+    end
+  end
+
+  # 投稿削除
+  def destroy
+    tweet = Tweet.find_by(id: params[:id])
+
+    unless tweet
+      render json: {
+        error: "ツイートが存在しません"
+      }, status: :not_found
+
+      return
+    end
+
+    unless tweet.user_id == current_user.id
+      render json: {
+        error: "削除権限がありません"
+      }, status: :forbidden
+
+      return
+    end
+
+    tweet.destroy
 
     render json: {
-
-      id: reply.id,
-
-      body: reply.body,
-
-
-      user: {
-
-        id: reply.user.id,
-
-        name: reply.user.name,
-
-        username: reply.user.username
-
-      },
-
-
-      likes_count: 0,
-
-      liked: false,
-
-      retweets_count: 0,
-
-      retweeted: false,
-
-      replies_count: 0
-
+      message: "ツイートを削除しました"
     }
   end
 
-
-
-  def destroy
-  tweet = Tweet.find_by(id: params[:id])
-
-
-  unless tweet
-    render json: {
-      error: "ツイートが存在しません"
-    },
-    status: :not_found
-
-    return
-  end
-
-
-  unless tweet.user_id == current_user.id
-
-    render json: {
-      error: "削除権限がありません"
-    },
-    status: :forbidden
-
-    return
-  end
-
-
-  tweet.destroy
-
-
-  render json: {
-    message: "ツイートを削除しました"
-  }
-  end
-
-
-
   private
-
 
   def tweet_params
     params.require(:tweet).permit(:body)

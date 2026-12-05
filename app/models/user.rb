@@ -2,7 +2,11 @@ class User < ApplicationRecord
     has_many :contact_inquiries, dependent: :destroy
     has_secure_password
     has_one_attached :icon_image
-
+    has_many :notifications, dependent: :destroy
+    has_many :sent_notifications,
+         class_name: "Notification",
+         foreign_key: "actor_id",
+         dependent: :destroy
 
     # 指定したユーザーが自分の投稿を閲覧できるか判定
     def visible_to?(viewer)
@@ -44,9 +48,9 @@ class User < ApplicationRecord
     before_create :generate_verification_token
 
     validates :username,
-        presence: true,
-        uniqueness: true,
-        format: { with: /\A\/[a-zA-Z0-9_]+\z/ }
+    presence: true,
+    uniqueness: true,
+    format: { with: /\A[a-zA-Z0-9_]+\z/ }
 
     def generate_verification_token
         self.verification_token = SecureRandom.urlsafe_base64
