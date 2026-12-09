@@ -7,7 +7,6 @@ class UsersController < ApplicationController
     :update,
     :destroy,
     :me,
-    :request_email_change,
     :change_password,
     :delete_account,
     :notification_settings,
@@ -38,7 +37,6 @@ class UsersController < ApplicationController
 
     render json: visible_users
   end
-
 
   # ユーザー詳細
   def show
@@ -72,9 +70,6 @@ class UsersController < ApplicationController
       follow_status: follow&.status
     }
   end
-
-
-
 
   # 自分のプロフィール
   def me
@@ -138,7 +133,7 @@ class UsersController < ApplicationController
     end
   end
 
-  # メール認証
+  # 新規登録時のメール認証
   def confirm
     user = User.find_by(
       verification_token: params[:token]
@@ -176,60 +171,6 @@ class UsersController < ApplicationController
     }, status: :ok
   end
 
-  # メールアドレス変更の確認
-  def confirm_email_change
-    user = User.find_by(email_change_token: params[:token])
-
-    if user.nil?
-      render json: {
-        error: "無効な確認URLです"
-      }, status: :not_found
-      return
-    end
-
-    if user.email_change_token_expires_at.nil? ||
-       user.email_change_token_expires_at < Time.current
-      render json: {
-        error: "確認URLの有効期限が切れています"
-      }, status: :unprocessable_entity
-      return
-    end
-
-    if user.pending_email.blank?
-      render json: {
-        error: "変更先メールアドレスが見つかりません"
-      }, status: :unprocessable_entity
-      return
-    end
-
-    email_taken = User.where.not(id: user.id)
-      .where(
-        "LOWER(email) = ? OR LOWER(pending_email) = ?",
-        user.pending_email.downcase,
-        user.pending_email.downcase
-      )
-      .exists?
-
-    if email_taken
-      render json: {
-        error: "このメールアドレスは既に使用されています"
-      }, status: :unprocessable_entity
-      return
-    end
-
-    user.update!(
-      email: user.pending_email,
-      pending_email: nil,
-      email_verified: true,
-      email_change_token: nil,
-      email_change_token_expires_at: nil
-    )
-
-    render json: {
-      message: "メールアドレスの変更が完了しました"
-    }, status: :ok
-  end
-
   # プライバシー設定の取得
   def privacy_settings
     render json: {
@@ -253,82 +194,27 @@ class UsersController < ApplicationController
     end
   end
 
-# ユーザー情報の更新
-def update
-  if @user.update(update_params)
-    render json: {
-      message: "ユーザー情報を更新しました",
-      user: {
-        id: @user.id,
-        name: @user.name,
-        username: @user.username,
-        profile: @user.profile,
-
-        icon_image_url: @user.icon_image.attached? ? url_for(@user.icon_image) : nil,
-        header_image_url: @user.header_image.attached? ? url_for(@user.header_image) : nil
-      }
-    }, status: :ok
-  else
-    render json: {
-      errors: @user.errors.full_messages
-    }, status: :unprocessable_entity
-  end
-end
-
-  # メールアドレス変更申請
-  def request_email_change
-    user_params = params.require(:user).permit(:email, :current_password)
-
-    new_email = user_params[:email].to_s.strip.downcase
-    current_password = user_params[:current_password].to_s
-
-    unless current_user.authenticate(current_password)
+  # ユーザー情報の更新
+  # メールアドレスは更新対象に含めない
+  def update
+    if @user.update(update_params)
       render json: {
-        error: "現在のパスワードが正しくありません"
-      }, status: :unauthorized
-      return
-    end
+        message: "ユーザー情報を更新しました",
+        user: {
+          id: @user.id,
+          name: @user.name,
+          username: @user.username,
+          profile: @user.profile,
 
-    unless User::VALID_EMAIL_REGEX.match?(new_email)
+          icon_image_url: @user.icon_image.attached? ? url_for(@user.icon_image) : nil,
+          header_image_url: @user.header_image.attached? ? url_for(@user.header_image) : nil
+        }
+      }, status: :ok
+    else
       render json: {
-        error: "メールアドレスの形式が正しくありません"
+        errors: @user.errors.full_messages
       }, status: :unprocessable_entity
-      return
     end
-
-    if new_email == current_user.email
-      render json: {
-        error: "現在と同じメールアドレスです"
-      }, status: :unprocessable_entity
-      return
-    end
-
-    existing_user = User.where.not(id: current_user.id)
-      .where(
-        "LOWER(email) = ? OR LOWER(pending_email) = ?",
-        new_email,
-        new_email
-      )
-      .exists?
-
-    if existing_user
-      render json: {
-        error: "このメールアドレスは既に使用されています"
-      }, status: :unprocessable_entity
-      return
-    end
-
-    current_user.update!(
-      pending_email: new_email,
-      email_change_token: SecureRandom.urlsafe_base64,
-      email_change_token_expires_at: 10.minutes.from_now
-    )
-
-    UserMailer.email_change_confirmation(current_user).deliver_now
-
-    render json: {
-      message: "変更確認メールを送信しました"
-    }, status: :ok
   end
 
   # パスワード変更
@@ -422,7 +308,6 @@ end
     }
   end
 
-
   # フォロワー一覧
   def followers
     user = User.find(params[:user_id])
@@ -493,6 +378,8 @@ end
     @user = User.find(params[:id])
   end
 
+  # 新規登録時に使用するパラメータ
+  # メールアドレスは新規登録時のみ受け付ける
   def user_params
     params.require(:user).permit(
       :name,
@@ -507,14 +394,16 @@ end
     )
   end
 
+  # 登録済みユーザーのプロフィール更新用
+  # emailは許可しない
   def update_params
-  params.require(:user).permit(
-    :name,
-    :profile,
-    :icon_image,
-    :header_image,
-    :username
-  )
+    params.require(:user).permit(
+      :name,
+      :profile,
+      :icon_image,
+      :header_image,
+      :username
+    )
   end
 
   def notification_settings_params

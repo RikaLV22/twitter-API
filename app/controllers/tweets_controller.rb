@@ -30,12 +30,7 @@ class TweetsController < ApplicationController
           id: tweet.id,
           body: tweet.body,
           created_at: tweet.created_at,
-
-          user: {
-            id: tweet.user.id,
-            name: tweet.user.name,
-            username: tweet.user.username
-          },
+          user: user_json(tweet.user),
 
           likes_count: tweet.likes.count,
 
@@ -93,12 +88,7 @@ class TweetsController < ApplicationController
             id: tweet.id,
             body: tweet.body,
             created_at: tweet.created_at,
-
-            user: {
-              id: tweet.user.id,
-              name: tweet.user.name,
-              username: tweet.user.username
-            },
+            user: user_json(tweet.user),
 
             likes_count: tweet.likes.count,
 
@@ -205,11 +195,7 @@ class TweetsController < ApplicationController
         body: tweet.body,
         created_at: tweet.created_at,
 
-        user: {
-          id: tweet.user.id,
-          name: tweet.user.name,
-          username: tweet.user.username
-        },
+        user: user_json(tweet.user),
 
         likes_count: tweet.likes.count,
 
@@ -276,11 +262,7 @@ class TweetsController < ApplicationController
       body: tweet.body,
       created_at: tweet.created_at,
 
-      user: {
-        id: tweet.user.id,
-        name: tweet.user.name,
-        username: tweet.user.username
-      },
+      user: user_json(tweet.user),
 
       likes_count: tweet.likes.count,
 
@@ -302,11 +284,7 @@ class TweetsController < ApplicationController
           body: reply.body,
           created_at: reply.created_at,
 
-          user: {
-            id: reply.user.id,
-            name: reply.user.name,
-            username: reply.user.username
-          },
+          user: user_json(reply.user),
 
           likes_count: reply.likes.count,
 
@@ -363,11 +341,7 @@ class TweetsController < ApplicationController
         body: tweet.body,
         user_id: tweet.user_id,
         created_at: tweet.created_at,
-        user: {
-          id: current_user.id,
-          name: current_user.name,
-          username: current_user.username
-        }
+        user: user_json(current_user)
       }, status: :created
     else
       render json: {
@@ -438,11 +412,7 @@ class TweetsController < ApplicationController
         body: reply.body,
         created_at: reply.created_at,
 
-        user: {
-          id: reply.user.id,
-          name: reply.user.name,
-          username: reply.user.username
-        },
+        user: user_json(reply.user),
 
         likes_count: 0,
         liked: false,
@@ -486,6 +456,20 @@ class TweetsController < ApplicationController
   end
 
   private
+
+  # ユーザー情報を共通形式で返す
+  def user_json(user)
+    {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+
+      # プロフィール画像が設定されている場合はURLを返す
+      icon_image_url: user.icon_image.attached? ?
+        rails_blob_url(user.icon_image, host: request.base_url) :
+        nil
+    }
+  end
 
   def tweet_params
     params.require(:tweet).permit(:body)
