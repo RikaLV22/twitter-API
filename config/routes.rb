@@ -5,7 +5,8 @@ Rails.application.routes.draw do
   resources :contact_inquiries, only: [ :create ]
 
   resources :users, only: [ :index, :show, :create, :update, :destroy ]
-
+  get "/users/:user_id/retweets",
+    to: "tweets#retweets"
   resources :tweets, only: [ :index, :show, :create, :destroy ] do
     post :reply, on: :member
 
@@ -23,6 +24,8 @@ Rails.application.routes.draw do
     get "liked_tweets", to: "tweets#liked_by_user"
     get "followers", to: "users#followers"
     get "following", to: "users#following"
+    get "replies", to: "tweets#replies"
+    get "retweets", to: "tweets#retweets"
   end
 
   # フォローリクエスト
