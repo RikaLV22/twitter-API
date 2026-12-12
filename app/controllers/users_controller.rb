@@ -19,9 +19,11 @@ class UsersController < ApplicationController
 
   before_action :correct_user!, only: [ :update, :destroy ]
 
+  # ========================================
   # ユーザー一覧
+  # ========================================
   def index
-    users = User.where(deleted_at: nil)
+    users = User.active_users
 
     visible_users = users.filter_map do |user|
       next unless user.visible_to?(current_user)
@@ -38,14 +40,14 @@ class UsersController < ApplicationController
     render json: visible_users
   end
 
+  # ========================================
   # ユーザー詳細
+  # ========================================
   def show
-    # 対象ユーザーとのフォロー関係を取得
     follow = current_user.active_follows.find_by(
       followed_id: @user.id
     )
 
-    # 対象ユーザーの投稿を閲覧できるか確認
     can_view_posts = @user.visible_to?(current_user)
 
     render json: {
@@ -54,40 +56,47 @@ class UsersController < ApplicationController
       username: @user.username,
       profile: @user.profile,
       private_account: @user.private_account,
+      enrollment_year: @user.enrollment_year,
+      grade: @user.current_grade,
 
-      # プロフィール画像
       icon_image_url: @user.icon_image.attached? ? url_for(@user.icon_image) : nil,
       header_image_url: @user.header_image.attached? ? url_for(@user.header_image) : nil,
 
-      # 投稿を閲覧できるか
       can_view_posts: can_view_posts,
 
-      # フォロー情報
-      followers_count: @user.passive_follows.accepted.count,
-      following_count: @user.active_follows.accepted.count,
+      # 退会済みユーザーを除外した件数
+      followers_count: active_followers_count(@user),
+      following_count: active_following_count(@user),
 
       is_following: follow&.accepted? || false,
       follow_status: follow&.status
     }
   end
 
+  # ========================================
   # 自分のプロフィール
+  # ========================================
   def me
     render json: {
       id: current_user.id,
       name: current_user.name,
       username: current_user.username,
       profile: current_user.profile,
+      enrollment_year: current_user.enrollment_year,
+      grade: current_user.current_grade,
 
       icon_image_url: current_user.icon_image.attached? ? url_for(current_user.icon_image) : nil,
       header_image_url: current_user.header_image.attached? ? url_for(current_user.header_image) : nil,
 
-      followers_count: current_user.passive_follows.accepted.count,
-      following_count: current_user.active_follows.accepted.count
+      # 退会済みユーザーを除外した件数
+      followers_count: active_followers_count(current_user),
+      following_count: active_following_count(current_user)
     }
   end
 
+  # ========================================
   # 通知設定の取得
+  # ========================================
   def notification_settings
     render json: {
       notify_like: current_user.notify_like,
@@ -97,7 +106,9 @@ class UsersController < ApplicationController
     }
   end
 
+  # ========================================
   # 通知設定の更新
+  # ========================================
   def update_notification_settings
     if current_user.update(notification_settings_params)
       render json: {
@@ -116,7 +127,9 @@ class UsersController < ApplicationController
     end
   end
 
+  # ========================================
   # ユーザー登録
+  # ========================================
   def create
     user = User.new(user_params)
 
@@ -133,9 +146,11 @@ class UsersController < ApplicationController
     end
   end
 
+  # ========================================
   # 新規登録時のメール認証
+  # ========================================
   def confirm
-    user = User.find_by(
+    user = User.active_users.find_by(
       verification_token: params[:token]
     )
 
@@ -153,7 +168,8 @@ class UsersController < ApplicationController
       return
     end
 
-    if user.verification_token_expires_at < Time.current
+    if user.verification_token_expires_at.nil? ||
+       user.verification_token_expires_at < Time.current
       render json: {
         error: "確認URLの有効期限が切れています"
       }, status: :unprocessable_entity
@@ -171,14 +187,18 @@ class UsersController < ApplicationController
     }, status: :ok
   end
 
+  # ========================================
   # プライバシー設定の取得
+  # ========================================
   def privacy_settings
     render json: {
       private_account: current_user.private_account
     }
   end
 
+  # ========================================
   # プライバシー設定の更新
+  # ========================================
   def update_privacy_settings
     if current_user.update(privacy_settings_params)
       render json: {
@@ -194,8 +214,9 @@ class UsersController < ApplicationController
     end
   end
 
+  # ========================================
   # ユーザー情報の更新
-  # メールアドレスは更新対象に含めない
+  # ========================================
   def update
     if @user.update(update_params)
       render json: {
@@ -205,6 +226,8 @@ class UsersController < ApplicationController
           name: @user.name,
           username: @user.username,
           profile: @user.profile,
+          enrollment_year: @user.enrollment_year,
+          grade: @user.current_grade,
 
           icon_image_url: @user.icon_image.attached? ? url_for(@user.icon_image) : nil,
           header_image_url: @user.header_image.attached? ? url_for(@user.header_image) : nil
@@ -217,7 +240,9 @@ class UsersController < ApplicationController
     end
   end
 
+  # ========================================
   # パスワード変更
+  # ========================================
   def change_password
     password_params = params.require(:user).permit(
       :current_password,
@@ -264,7 +289,9 @@ class UsersController < ApplicationController
     end
   end
 
+  # ========================================
   # アカウント削除
+  # ========================================
   def delete_account
     account_params = params.require(:user).permit(
       :current_password,
@@ -299,20 +326,34 @@ class UsersController < ApplicationController
     end
   end
 
+  # ========================================
   # ユーザー削除
+  # ========================================
   def destroy
-    @user.update(deleted_at: Time.current)
-
-    render json: {
-      message: "We are currently investigating your account."
-    }
+    if @user.update(deleted_at: Time.current)
+      render json: {
+        message: "アカウントを削除しました"
+      }, status: :ok
+    else
+      render json: {
+        errors: @user.errors.full_messages
+      }, status: :unprocessable_entity
+    end
   end
 
+  # ========================================
   # フォロワー一覧
+  # ========================================
   def followers
-    user = User.find(params[:user_id])
+    user = User.active_users.find_by(id: params[:user_id])
 
-    # 一覧の対象ユーザーを閲覧できるか確認
+    unless user
+      render json: {
+        error: "ユーザーが見つかりません"
+      }, status: :not_found
+      return
+    end
+
     unless user.visible_to?(current_user)
       render json: {
         error: "このフォロワー一覧を閲覧する権限がありません"
@@ -322,13 +363,12 @@ class UsersController < ApplicationController
 
     followers = user.passive_follows
                     .accepted
+                    .joins(:follower)
+                    .merge(User.active_users)
                     .includes(:follower)
 
-    visible_followers = followers.filter_map do |follow|
+    visible_followers = followers.map do |follow|
       follower = follow.follower
-
-      # 削除済みユーザーだけ除外する
-      next if follower.nil? || follower.deleted_at.present?
 
       {
         id: follower.id,
@@ -340,11 +380,19 @@ class UsersController < ApplicationController
     render json: visible_followers
   end
 
+  # ========================================
   # フォロー一覧
+  # ========================================
   def following
-    user = User.find(params[:user_id])
+    user = User.active_users.find_by(id: params[:user_id])
 
-    # 一覧の対象ユーザーを閲覧できるか確認
+    unless user
+      render json: {
+        error: "ユーザーが見つかりません"
+      }, status: :not_found
+      return
+    end
+
     unless user.visible_to?(current_user)
       render json: {
         error: "このフォロー一覧を閲覧する権限がありません"
@@ -354,13 +402,12 @@ class UsersController < ApplicationController
 
     following = user.active_follows
                     .accepted
+                    .joins(:followed)
+                    .merge(User.active_users)
                     .includes(:followed)
 
-    visible_following = following.filter_map do |follow|
+    visible_following = following.map do |follow|
       followed = follow.followed
-
-      # 削除済みユーザーだけ除外する
-      next if followed.nil? || followed.deleted_at.present?
 
       {
         id: followed.id,
@@ -374,19 +421,51 @@ class UsersController < ApplicationController
 
   private
 
+  # ========================================
+  # 退会していないユーザーだけ取得
+  # ========================================
   def set_user
-    @user = User.find(params[:id])
+    @user = User.active_users.find_by(id: params[:id])
+
+    unless @user
+      render json: {
+        error: "ユーザーが見つかりません"
+      }, status: :not_found
+    end
   end
 
-  # 新規登録時に使用するパラメータ
-  # メールアドレスは新規登録時のみ受け付ける
+  # ========================================
+  # 有効なフォロワー数
+  # ========================================
+  def active_followers_count(user)
+    user.passive_follows
+        .accepted
+        .joins(:follower)
+        .merge(User.active_users)
+        .count
+  end
+
+  # ========================================
+  # 有効なフォロー数
+  # ========================================
+  def active_following_count(user)
+    user.active_follows
+        .accepted
+        .joins(:followed)
+        .merge(User.active_users)
+        .count
+  end
+
+  # ========================================
+  # 新規登録時のパラメータ
+  # ========================================
   def user_params
     params.require(:user).permit(
       :name,
       :email,
       :password,
       :password_confirmation,
-      :grade,
+      :enrollment_year,
       :birthday,
       :profile,
       :icon_image,
@@ -394,18 +473,23 @@ class UsersController < ApplicationController
     )
   end
 
-  # 登録済みユーザーのプロフィール更新用
-  # emailは許可しない
+  # ========================================
+  # プロフィール更新用
+  # ========================================
   def update_params
     params.require(:user).permit(
       :name,
       :profile,
       :icon_image,
       :header_image,
-      :username
+      :username,
+      :enrollment_year
     )
   end
 
+  # ========================================
+  # 通知設定
+  # ========================================
   def notification_settings_params
     params.require(:notification_settings).permit(
       :notify_like,
@@ -415,6 +499,9 @@ class UsersController < ApplicationController
     )
   end
 
+  # ========================================
+  # プライバシー設定
+  # ========================================
   def privacy_settings_params
     params.require(:privacy_settings).permit(
       :private_account
